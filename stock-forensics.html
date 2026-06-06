@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Financial Forensics Analyzer – Kuntal Shah Framework</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+  <style>
+    :root {
+      --primary: #1a3a5c; --accent: #2d7d9a; --gold: #b8860b;
+      --success: #2e7d32; --warning: #e65100; --danger: #c62828;
+      --bg: #f4f6f9; --card: #ffffff; --border: #e0e0e0;
+      --text: #1a1a2e; --muted: #666;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .header { background: linear-gradient(135deg, #1a3a5c 0%, #2a5f8a 100%); color: white; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .header p { font-size: 12px; opacity: 0.75; margin-top: 3px; }
+    .badge { background: rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+
+    .search-bar { background: white; border-bottom: 1px solid var(--border); padding: 14px 32px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .ticker-wrap { position: relative; flex: 1; min-width: 220px; max-width: 420px; }
+    .ticker-wrap input { width: 100%; padding: 10px 16px; border: 2px solid var(--border); border-radius: 8px; font-size: 15px; outline: none; transition: border-color .2s; }
+    .ticker-wrap input:focus { border-color: var(--accent); }
+    .search-bar button { padding: 10px 22px; background: var(--accent); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s; white-space: nowrap; }
+    .search-bar button:hover { background: var(--primary); }
+    .hint { font-size: 11.5px; color: var(--muted); }
+
+    .recent-drop { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: white; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 100; overflow: hidden; }
+    .recent-drop.open { display: block; }
+    .recent-lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; padding: 7px 12px 3px; }
+    .recent-item { padding: 8px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .recent-item:hover { background: #f5f7fa; }
+
+    .main { max-width: 1140px; margin: 0 auto; padding: 24px 24px 60px; }
+
+    .co-card { background: white; border-radius: 12px; border: 1px solid var(--border); padding: 18px 22px; margin-bottom: 18px; display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+    .co-name { font-size: 22px; font-weight: 800; }
+    .co-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .price-block { text-align: right; }
+    .cur-price { font-size: 26px; font-weight: 800; color: var(--primary); }
+    .mktcap { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .step-card { background: white; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px; overflow: hidden; }
+    .step-card.critical { border: 2px solid var(--gold); }
+    .step-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; user-select: none; transition: background .15s; }
+    .step-head:hover { background: #f5f7fa; }
+    .step-num { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0; }
+    .step-num.gold { background: var(--gold); }
+    .step-title { font-size: 16px; font-weight: 700; flex: 1; }
+    .step-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .chev { transition: transform .2s; color: var(--muted); flex-shrink: 0; }
+    .chev.open { transform: rotate(180deg); }
+    .step-body { border-top: 1px solid var(--border); padding: 20px; display: none; }
+    .step-body.open { display: block; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    @media(max-width:700px) { .two-col, .three-col { grid-template-columns: 1fr; } }
+
+    .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+    @media(max-width:640px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric { background: #f5f7fa; border-radius: 8px; padding: 12px; text-align: center; }
+    .metric[title] { cursor: help; }
+    .metric-val { font-size: 20px; font-weight: 800; color: var(--primary); }
+    .metric-lbl { font-size: 10px; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th { background: #f5f7fa; padding: 9px 12px; text-align: left; font-weight: 700; color: var(--muted); border-bottom: 2px solid var(--border); white-space: nowrap; }
+    .tbl td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; }
+    .tbl tr:last-child td { border-bottom: none; }
+    .tbl .r { text-align: right; font-variant-numeric: tabular-nums; }
+    .tbl .lbl { font-weight: 500; }
+
+    .flag { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 8px; margin-bottom: 7px; }
+    .flag.ok { background: #e8f5e9; } .flag.warn { background: #fff8e1; } .flag.bad { background: #ffebee; }
+    .flag-icon { font-size: 16px; flex-shrink: 0; padding-top: 1px; }
+    .flag-txt { flex: 1; }
+    .flag-title { font-weight: 700; font-size: 13px; }
+    .flag-desc { font-size: 11.5px; color: #555; margin-top: 2px; }
+    .flag-val { font-weight: 700; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+    .scenario { border-radius: 10px; padding: 16px; text-align: center; }
+    .scenario.bear { background: #fff3e0; border: 2px solid #ff8f00; }
+    .scenario.base { background: #e3f2fd; border: 2px solid #1976d2; }
+    .scenario.bull { background: #e8f5e9; border: 2px solid #388e3c; }
+    .sc-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .sc-price { font-size: 26px; font-weight: 900; margin-bottom: 3px; }
+    .sc-upside { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .sc-desc { font-size: 11px; color: var(--muted); }
+
+    .decision-badge { display: inline-block; padding: 8px 24px; border-radius: 30px; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; }
+    .decision-badge.buy { background: var(--success); color: white; }
+    .decision-badge.hold { background: var(--warning); color: white; }
+    .decision-badge.avoid { background: var(--danger); color: white; }
+
+    .slider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media(max-width:600px) { .slider-grid { grid-template-columns: 1fr; } }
+    .s-lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .s-row { display: flex; align-items: center; gap: 8px; }
+    .s-row input[type=range] { flex: 1; }
+    .s-val { font-size: 15px; font-weight: 800; color: var(--primary); min-width: 46px; }
+    .calc-btn { margin-top: 14px; padding: 9px 20px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
+
+    .hl { background: #f0f7ff; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+    .hl.gold { background: #fffde7; border-color: var(--gold); }
+    .sec-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary); margin-bottom: 10px; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+    .chart-wrap { position: relative; height: 200px; margin-top: 14px; }
+    .chart-wrap.sm { height: 160px; }
+    .tag { display: inline-block; padding: 3px 10px; border-radius: 16px; font-size: 11px; font-weight: 700; }
+
+    /* skeleton shimmer */
+    .shimmer { background: linear-gradient(90deg, #ececec 25%, #e0e0e0 50%, #ececec 75%); background-size: 200% 100%; animation: shim 1.2s ease-in-out infinite; border-radius: 6px; }
+    @keyframes shim { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+    .loading { text-align: center; padding: 60px; color: var(--muted); }
+    .spinner { display: inline-block; width: 38px; height: 38px; border: 4px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { background: #ffebee; border-left: 4px solid var(--danger); padding: 14px 16px; border-radius: 0 8px 8px 0; color: var(--danger); }
+
+    @media print {
+      .search-bar, .report-section, .header { display: none !important; }
+      .step-body { display: block !important; }
+      .step-card { page-break-inside: avoid; }
+      canvas { max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📊 Financial Forensics Analyzer</h1>
+    <p>6-Step Valuation Framework · Kuntal Shah, Oaklane Capital Management · via DSP</p>
+  </div>
+  <div class="badge">DSP</div>
+</div>
+
+<div class="search-bar">
+  <div class="ticker-wrap">
+    <input id="ticker" type="text" placeholder="NSE: RELIANCE.NS · TCS.NS · HDFCBANK.NS   BSE: RELIANCE.BO   US: AAPL · MSFT"
+      onkeydown="if(event.key==='Enter')go()" onfocus="showRecent()" onblur="setTimeout(hideRecent,180)">
+    <div id="recentDrop" class="recent-drop"></div>
+  </div>
+  <button onclick="go()">Analyze →</button>
+  <span class="hint">NSE: RELIANCE.NS · TCS.NS · INFY.NS · HDFCBANK.NS · ITC.NS &nbsp;|&nbsp; BSE: RELIANCE.BO &nbsp;|&nbsp; US: AAPL · MSFT &nbsp;|&nbsp; UK: BP.L &nbsp;|&nbsp; Press <kbd style="background:#f0f0f0;padding:1px 5px;border-radius:3px;font-size:10px">/</kbd> to focus</span>
+</div>
+
+<div class="main" id="root">
+  <div class="loading" style="padding:80px 0;">
+    <div style="font-size:52px;margin-bottom:14px">🔍</div>
+    <div style="font-size:18px;font-weight:700;color:var(--primary)">Enter a ticker to begin</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:6px">Applies forensic accounting normalisation before any valuation is applied</div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// YF field name config — single source of truth for all module
+// keys; update here when Yahoo Finance renames a field.
+// ─────────────────────────────────────────────────────────────
+const YF = {
+  FD: { // financialData
+    totalRevenue:'totalRevenue', ebitda:'ebitda',
+    operatingCashflow:'operatingCashflow', freeCashflow:'freeCashflow',
+    totalDebt:'totalDebt', totalCash:'totalCash', currentPrice:'currentPrice',
+    grossMargins:'grossMargins', ebitdaMargins:'ebitdaMargins',
+    operatingMargins:'operatingMargins', profitMargins:'profitMargins',
+    returnOnEquity:'returnOnEquity', returnOnAssets:'returnOnAssets',
+    debtToEquity:'debtToEquity', revenueGrowth:'revenueGrowth',
+    earningsGrowth:'earningsGrowth', targetMeanPrice:'targetMeanPrice',
+    targetHighPrice:'targetHighPrice', targetLowPrice:'targetLowPrice',
+    recommendationMean:'recommendationMean',
+  },
+  KS: { // defaultKeyStatistics
+    sharesOutstanding:'sharesOutstanding', enterpriseValue:'enterpriseValue',
+    forwardPE:'forwardPE', priceToBook:'priceToBook',
+    enterpriseToEbitda:'enterpriseToEbitda', enterpriseToRevenue:'enterpriseToRevenue',
+    pegRatio:'pegRatio', beta:'beta',
+  },
+  SD: { // summaryDetail
+    trailingPE:'trailingPE', priceToSalesTrailing12Months:'priceToSalesTrailing12Months',
+    forwardPE:'forwardPE',
+  },
+  PR: { marketCap:'marketCap', regularMarketPrice:'regularMarketPrice' },
+  IS: { // incomeStatementHistory rows
+    netIncome:'netIncome', totalRevenue:'totalRevenue',
+    incomeTaxExpense:'incomeTaxExpense', interestExpense:'interestExpense',
+    operatingIncome:'operatingIncome',
+  },
+  BS: { // balanceSheetHistory rows
+    totalStockholderEquity:'totalStockholderEquity', totalAssets:'totalAssets',
+    goodWill:'goodWill', intangibleAssets:'intangibleAssets',
+    inventory:'inventory', netReceivables:'netReceivables',
+    totalCurrentAssets:'totalCurrentAssets', totalCurrentLiabilities:'totalCurrentLiabilities',
+  },
+  CF: { // cashflowStatementHistory rows
+    depreciation:'depreciation', depreciationAmort:'depreciationAndAmortization',
+    capitalExpenditures:'capitalExpenditures', stockBasedCompensation:'stockBasedCompensation',
+    operatingActivities:'totalCashFromOperatingActivities',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────
+// Utilities
+// ─────────────────────────────────────────────────────────────
+const PROXY1 = 'https://corsproxy.io/?';
+const PROXY2 = 'https://api.allorigins.win/raw?url=';
+const PROXY3 = 'https://api.codetabs.com/v1/proxy?quest=';
+const PROXY4 = 'https://thingproxy.freeboard.io/fetch/';
+let charts = {}, D = {}, TICKER = '';
+
+const sym = cur => ({ INR:'₹', USD:'$', EUR:'€', GBP:'£', JPY:'¥' }[cur] ?? cur + ' ');
+const g   = (o, k) => o?.[k]?.raw ?? null;
+
+function fmt(n, d=1) {
+  if (n == null || isNaN(n)) return 'N/A';
+  const a = Math.abs(n);
+  if (a >= 1e12) return (n/1e12).toFixed(d) + 'T';
+  if (a >= 1e9)  return (n/1e9).toFixed(d)  + 'B';
+  if (a >= 1e6)  return (n/1e6).toFixed(d)  + 'M';
+  if (a >= 1e3)  return (n/1e3).toFixed(d)  + 'K';
+  return n.toFixed(d);
+}
+const fmtC = (n, cur, d=1) => n == null ? 'N/A' : sym(cur) + fmt(n, d);
+const fmtP = (n, d=1)      => n == null ? 'N/A' : (n * 100).toFixed(d) + '%';
+const fmtX = (n, d=1)      => n == null ? 'N/A' : n.toFixed(d) + 'x';
+
+// ─────────────────────────────────────────────────────────────
+// Recent searches (localStorage)
+// ─────────────────────────────────────────────────────────────
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem('ff_recent') || '[]'); } catch { return []; }
+}
+function saveRecent(t) {
+  const r = getRecent().filter(x => x !== t);
+  r.unshift(t);
+  localStorage.setItem('ff_recent', JSON.stringify(r.slice(0, 5)));
+}
+function showRecent() {
+  const r = getRecent();
+  const drop = document.getElementById('recentDrop');
+  if (!r.length || !drop) return;
+  drop.innerHTML = `<div class="recent-lbl">Recent</div>` +
+    r.map(t => `<div class="recent-item" onmousedown="pickRecent('${t}')">🕐 ${t}</div>`).join('');
+  drop.classList.add('open');
+}
+function hideRecent() { document.getElementById('recentDrop')?.classList.remove('open'); }
+function pickRecent(t) {
+  document.getElementById('ticker').value = t;
+  hideRecent();
+  go();
+}
+
+// ─────────────────────────────────────────────────────────────
+// Fetch — localhost (server.py) → Render hosted API
+// ─────────────────────────────────────────────────────────────
+const LOCAL_API  = 'http://localhost:8080/api/quote?ticker=';
+const RENDER_API = 'https://stock-forensics-production.up.railway.app/api/quote?ticker=';
+
+async function fetchYF(ticker) {
+  const tryFetch = async u => {
+    const r = await fetch(u, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j.quoteSummary?.error) throw new Error(j.quoteSummary.error.description || 'YF error');
+    if (!j.quoteSummary?.result?.[0]) throw new Error('No data returned');
+    return j.quoteSummary.result[0];
+  };
+
+  const attempts = [
+    () => tryFetch(LOCAL_API  + encodeURIComponent(ticker)),
+    () => tryFetch(RENDER_API + encodeURIComponent(ticker)),
+  ];
+
+  let lastErr;
+  for (const attempt of attempts) {
+    try { return await attempt(); } catch(e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Data-extraction helpers (split from process() for readability)
+// ─────────────────────────────────────────────────────────────
+
+/** Pulls price, shares, EV from price / ks / fd modules. */
+function extractPriceData(fd, ks, pr) {
+  const curPrice = g(fd, YF.FD.currentPrice) ?? g(pr, YF.PR.regularMarketPrice);
+  const mktCap   = g(pr, YF.PR.marketCap);
+  return {
+    curPrice,
+    mktCap,
+    shares: g(ks, YF.KS.sharesOutstanding) ?? (mktCap && curPrice ? mktCap / curPrice : null),
+    ev:     g(ks, YF.KS.enterpriseValue),
+  };
+}
+
+/** Pulls income-statement current-period figures and multiples. */
+function extractIncomeData(fd, ks, sd, ish) {
+  const is0 = ish[0] || {};
+  return {
+    revenue:       g(fd, YF.FD.totalRevenue),
+    ebitda:        g(fd, YF.FD.ebitda),
+    operCF:        g(fd, YF.FD.operatingCashflow),
+    freeCF:        g(fd, YF.FD.freeCashflow),
+    ni:            g(is0, YF.IS.netIncome),
+    opIncome:      g(is0, YF.IS.operatingIncome),
+    grossMargin:   g(fd, YF.FD.grossMargins),
+    ebitdaMargin:  g(fd, YF.FD.ebitdaMargins),
+    opMargin:      g(fd, YF.FD.operatingMargins),
+    netMargin:     g(fd, YF.FD.profitMargins),
+    roe:           g(fd, YF.FD.returnOnEquity),
+    roa:           g(fd, YF.FD.returnOnAssets),
+    dte:           g(fd, YF.FD.debtToEquity),
+    revGrowth:     g(fd, YF.FD.revenueGrowth),
+    earningsGrowth:g(fd, YF.FD.earningsGrowth),
+    targetPrice:   g(fd, YF.FD.targetMeanPrice),
+    targetHigh:    g(fd, YF.FD.targetHighPrice),
+    targetLow:     g(fd, YF.FD.targetLowPrice),
+    recMean:       g(fd, YF.FD.recommendationMean),
+    pe:      g(sd, YF.SD.trailingPE),
+    fwdPE:   g(ks, YF.KS.forwardPE) ?? g(sd, YF.SD.forwardPE),  // KS is canonical
+    pb:      g(ks, YF.KS.priceToBook),
+    evEbitda:g(ks, YF.KS.enterpriseToEbitda),
+    evRev:   g(ks, YF.KS.enterpriseToRevenue),
+    ps:      g(sd, YF.SD.priceToSalesTrailing12Months),
+    peg:     g(ks, YF.KS.pegRatio),
+    beta:    g(ks, YF.KS.beta),
+  };
+}
+
+/** Pulls balance-sheet current-period figures. totalDebt/cash come from fd (more current). */
+function extractBalanceSheetData(fd, bsh) {
+  const bs0 = bsh[0] || {};
+  const currAssets = g(bs0, YF.BS.totalCurrentAssets);
+  const currLiab   = g(bs0, YF.BS.totalCurrentLiabilities);
+  return {
+    totalDebt:  g(fd, YF.FD.totalDebt),
+    cash:       g(fd, YF.FD.totalCash),
+    equity:     g(bs0, YF.BS.totalStockholderEquity),
+    totalAssets:g(bs0, YF.BS.totalAssets),
+    goodwill:   g(bs0, YF.BS.goodWill),
+    intangibles:g(bs0, YF.BS.intangibleAssets),
+    inventory:  g(bs0, YF.BS.inventory),
+    receivables:g(bs0, YF.BS.netReceivables),
+    currAssets, currLiab,
+    wc: currAssets != null && currLiab != null ? currAssets - currLiab : null,
+  };
+}
+
+/** Pulls latest cash-flow statement figures. */
+function extractCashFlowData(cfh) {
+  const cf0 = cfh[0] || {};
+  return {
+    // ?? (not ||) so a genuine 0 value doesn't fall through to the second field
+    da:    g(cf0, YF.CF.depreciation) ?? g(cf0, YF.CF.depreciationAmort),
+    capex: g(cf0, YF.CF.capitalExpenditures),  // negative in YF
+    sbc:   g(cf0, YF.CF.stockBasedCompensation),
+  };
+}
+
+/**
+ * Derives owner earnings, ROIC, quality ratios, and 4-year chart series.
+ * @param {object} inc - from extractIncomeData
+ * @param {object} bs  - from extractBalanceSheetData
+ * @param {object} cf  - from extractCashFlowData
+ * @param {Array}  ish - raw income statement history (newest first)
+ * @param {Array}  cfh - raw cashflow history (newest first)
+ */
+function computeDerivedMetrics(inc, bs, cf, ish, cfh) {
+  const { revenue, ebitda, operCF, freeCF, ni, opIncome } = inc;
+  const { totalDebt, cash, equity, totalAssets, goodwill }  = bs;
+  const { da, capex, sbc } = cf;
+
+  const netDebt = (totalDebt ?? 0) - (cash ?? 0);
+
+  // FCF: prefer reported; fall back to operCF + capex (capex is negative in YF so + is correct)
+  const fcf = freeCF ?? (operCF != null && capex != null ? operCF + capex : null);
+
+  const fcfQuality  = fcf != null && ni != null && ni > 0 ? fcf / ni : null;
+  const sbcPct      = sbc != null && ni != null && ni > 0 ? sbc / ni : null;
+  const goodwillPct = goodwill != null && totalAssets != null && totalAssets > 0 ? goodwill / totalAssets : null;
+  const capexRev    = capex != null && revenue != null && revenue > 0 ? Math.abs(capex) / revenue : null;
+  const daRev       = da != null && revenue != null && revenue > 0 ? da / revenue : null;
+  const ndEbitda    = ebitda != null && ebitda > 0 ? netDebt / ebitda : null;
+
+  // Owner earnings: NI + D&A − maintenance capex (estimated 70% of total; growth ≈ 30%)
+  const ownerEarnings = ni != null && da != null && capex != null
+    ? ni + da - Math.abs(capex) * 0.7 : null;
+
+  // ROIC: operatingIncome*(1−0.25) is more accurate than EBITDA*0.65; fall back if unavailable
+  let roic = null;
+  if (equity != null && totalDebt != null && cash != null) {
+    const nopat = opIncome != null
+      ? opIncome * 0.75          // NOPAT = EBIT × (1 − assumed 25% tax rate)
+      : ebitda != null ? ebitda * 0.65 : null;
+    const ic = equity + totalDebt - cash;
+    if (nopat != null && ic > 0) roic = nopat / ic;
+  }
+
+  // Historical series oldest→newest for chart rendering
+  const histIS = [...ish].reverse();
+  const histCF = [...cfh].reverse();
+  const years    = histIS.map(x => x.endDate?.fmt?.split('-')[0] ?? '');
+  const revenues = histIS.map(x => g(x, YF.IS.totalRevenue));
+  const netIncs  = histIS.map(x => g(x, YF.IS.netIncome));
+  const ebitdas  = histIS.map((x, i) => {
+    const ni_  = g(x, YF.IS.netIncome);
+    const tax  = g(x, YF.IS.incomeTaxExpense);
+    const int_ = g(x, YF.IS.interestExpense);
+    // interestExpense is sometimes positive, sometimes negative in YF — always add absolute value
+    const da_  = histCF[i]
+      ? (g(histCF[i], YF.CF.depreciation) ?? g(histCF[i], YF.CF.depreciationAmort) ?? 0)
+      : 0;
+    return ni_ != null && tax != null ? ni_ + tax + Math.abs(int_ ?? 0) + da_ : null;
+  });
+  const fcfs = histCF.map(c => {
+    const oc = g(c, YF.CF.operatingActivities);
+    const cx = g(c, YF.CF.capitalExpenditures);
+    return oc != null && cx != null ? oc + cx : null;
+  });
+
+  return { netDebt, fcf, fcfQuality, sbcPct, goodwillPct, capexRev, daRev, ndEbitda, ownerEarnings, roic, years, revenues, netIncs, ebitdas, fcfs };
+}
+
+/**
+ * Transforms raw Yahoo Finance quoteSummary result into the flat data object
+ * consumed by all step renderers.
+ * @param {object} raw    - quoteSummary result[0]
+ * @param {string} ticker - uppercase symbol
+ * @returns {object}
+ */
+function process(raw, ticker) {
+  const fd  = raw.financialData           || {};
+  const ks  = raw.defaultKeyStatistics    || {};
+  const pr  = raw.price                   || {};
+  const sd  = raw.summaryDetail           || {};
+  const ap  = raw.assetProfile            || {};
+  const ish = raw.incomeStatementHistory?.incomeStatementHistory || [];
+  const bsh = raw.balanceSheetHistory?.balanceSheetHistory       || [];
+  const cfh = raw.cashflowStatementHistory?.cashflowStatements   || [];
+
+  const price = extractPriceData(fd, ks, pr);
+  const inc   = extractIncomeData(fd, ks, sd, ish);
+  const bs    = extractBalanceSheetData(fd, bsh);
+  const cf    = extractCashFlowData(cfh);
+  const der   = computeDerivedMetrics(inc, bs, cf, ish, cfh);
+
+  const dcfGrowth = inc.revGrowth != null
+    ? Math.min(Math.max(inc.revGrowth, 0.03), 0.30) : 0.10;
+
+  return {
+    ticker, cur: pr.currency || 'USD',
+    name: pr.longName || pr.shortName || ticker,
+    exchange: pr.exchangeName || '', sector: ap.sector || '', industry: ap.industry || '',
+    ...price, ...inc, ...bs, ...cf, ...der,
+    dcfGrowth, dcfMargin: inc.ebitdaMargin ?? 0.15, dcfWacc: 0.10, dcfTg: 0.04,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Entry point
+// ─────────────────────────────────────────────────────────────
+async function go() {
+  TICKER = document.getElementById('ticker').value.trim().toUpperCase();
+  if (!TICKER) return;
+  hideRecent();
+  saveRecent(TICKER);
+  showSkeleton(TICKER);
+  try {
+    const raw = await fetchYF(TICKER);
+    D = process(raw, TICKER);
+    render();
+  } catch(e) {
+    const isFile = location.protocol === 'file:';
+    const fileBanner = isFile ? `
+      <div style="background:#fff3cd;border:2px solid #f0ad4e;border-radius:8px;padding:14px 16px;margin-bottom:14px">
+        <div style="font-weight:800;font-size:14px;color:#7d4e00;margin-bottom:6px">⚠️ Opened via file:// — CORS is blocked by your browser</div>
+        <div style="font-size:13px;color:#5a3800;margin-bottom:8px">Browsers block cross-origin requests from <code>file://</code> pages. Serve this file over HTTP instead:</div>
+        <code style="display:block;background:#1a1a2e;color:#7ee787;padding:10px 14px;border-radius:6px;font-size:13px;letter-spacing:0.2px">python3 -m http.server 8080</code>
+        <div style="font-size:12px;color:#5a3800;margin-top:8px">Then open <strong>http://localhost:8080/stock-forensics.html</strong> in your browser.</div>
+      </div>` : '';
+    document.getElementById('root').innerHTML =
+      fileBanner +
+      `<div class="error"><strong>Could not load "${TICKER}"</strong><br><br>` +
+      `• Check ticker format (add .NS for NSE, .BO for BSE, .L for LSE)<br>` +
+      `• All four fetch attempts failed — try again in a moment<br><br><em>${e.message}</em></div>`;
+  }
+}
+
+function showSkeleton(ticker) {
+  const shimLine = h => `<div class="shimmer" style="height:${h}px;margin-bottom:8px"></div>`;
+  const skelStep = (n, t) => `
+    <div class="step-card">
+      <div class="step-head">
+        <div class="step-num">${n}</div>
+        <div style="flex:1">
+          <div class="step-title">${t}</div>
+          <div class="shimmer" style="height:10px;width:55%;border-radius:4px;margin-top:5px"></div>
+        </div>
+      </div>
+      <div class="step-body open">${shimLine(14).repeat(5)}</div>
+    </div>`;
+  document.getElementById('root').innerHTML = `
+    <div class="co-card">
+      <div>
+        <div class="shimmer" style="height:22px;width:42%;margin-bottom:8px"></div>
+        <div class="shimmer" style="height:11px;width:60%"></div>
+      </div>
+      <div class="price-block">
+        <div class="shimmer" style="height:28px;width:80px;margin-left:auto;margin-bottom:6px"></div>
+        <div class="shimmer" style="height:11px;width:60px;margin-left:auto"></div>
+      </div>
+    </div>
+    ${skelStep(1,'Reported Data')}
+    ${skelStep(2,'Accounting Normalisation')}
+    ${skelStep(3,'Economic Reality')}
+    ${skelStep(4,'Valuation Assumptions')}
+    ${skelStep(5,'Intrinsic Value')}
+    ${skelStep(6,'Investment Decision')}`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Render
+// ─────────────────────────────────────────────────────────────
+function render() {
+  // Destroy existing chart instances BEFORE overwriting the DOM —
+  // stale Chart objects referencing detached canvases cause console errors on re-analysis.
+  if (charts.rev) { charts.rev.destroy(); charts.rev = null; }
+  if (charts.mg)  { charts.mg.destroy();  charts.mg  = null; }
+
+  const d = D;
+  const s = sym(d.cur);
+  const upside = d.targetPrice && d.curPrice ? (d.targetPrice / d.curPrice) - 1 : null;
+  const recColor = r => r<=2?'#2e7d32':r<=2.5?'#558b2f':r<=3?'#e65100':r<=3.5?'#bf360c':'#c62828';
+  const recText  = r => r<=2?'Strong Buy':r<=2.5?'Buy':r<=3?'Hold':r<=3.5?'Underperform':'Sell';
+
+  document.getElementById('root').innerHTML = `
+    <div class="co-card">
+      <div>
+        <div class="co-name">${d.name} <span style="font-size:15px;color:var(--muted);font-weight:400">(${d.ticker})</span></div>
+        <div class="co-meta">${[d.exchange, d.sector, d.industry].filter(Boolean).join(' · ')}</div>
+        ${d.recMean ? `<div style="margin-top:8px"><span class="tag" style="background:${recColor(d.recMean)};color:white">${recText(d.recMean)}</span> <span style="font-size:11px;color:var(--muted)">analyst consensus</span></div>` : ''}
+      </div>
+      <div class="price-block">
+        <div class="cur-price">${s}${d.curPrice?.toFixed(2) ?? '—'}</div>
+        <div class="mktcap">Mkt Cap: ${fmtC(d.mktCap, d.cur)}</div>
+        ${upside != null ? `<div style="font-size:12px;margin-top:3px;color:${upside>=0?'var(--success)':'var(--danger)'}">Analyst target: ${s}${d.targetPrice?.toFixed(1)} (${upside>=0?'+':''}${(upside*100).toFixed(1)}%)</div>` : ''}
+      </div>
+    </div>
+    ${step1(d)} ${step2(d)} ${step3(d)} ${step4(d)} ${step5(d)} ${step6(d)}
+    <div class="report-section" style="text-align:center;margin-top:20px">
+      <button onclick="window.print()" style="padding:11px 26px;background:var(--primary);color:white;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">🖨️ Print / Save as PDF</button>
+    </div>`;
+
+  document.querySelectorAll('.step-head').forEach(h => h.addEventListener('click', () => {
+    h.nextElementSibling.classList.toggle('open');
+    h.querySelector('.chev').classList.toggle('open');
+  }));
+  document.querySelectorAll('.step-body').forEach(b => b.classList.add('open'));
+  document.querySelectorAll('.chev').forEach(c => c.classList.add('open'));
+
+  setTimeout(() => { drawRevChart(d); drawMarginChart(d); recalcDCF(); }, 80);
+  bindSliders();
+}
+
+// ─────────────────────────────────────────────────────────────
+// Step renderers
+// ─────────────────────────────────────────────────────────────
+
+/** Renders a metric tile; shows a tooltip on N/A values explaining why data may be absent. */
+function metCard(val, lbl, type) {
+  let v = 'N/A';
+  const naAttr = val == null || isNaN(val)
+    ? ' title="Not reported by Yahoo Finance for this security"' : '';
+  if (val != null && !isNaN(val)) {
+    if (type === '%') v = (val * 100).toFixed(1) + '%';
+    else if (type === 'x') v = val.toFixed(1) + 'x';
+    else v = val.toFixed(1);
+  }
+  return `<div class="metric"${naAttr}><div class="metric-val">${v}</div><div class="metric-lbl">${lbl}</div></div>`;
+}
+
+function stepWrap(num, title, sub, body, critical=false) {
+  return `<div class="step-card${critical?' critical':''}">
+    <div class="step-head">
+      <div class="step-num${critical?' gold':''}">${num}</div>
+      <div style="flex:1"><div class="step-title">${title}</div><div class="step-sub">${sub}</div></div>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6,9 12,15 18,9"/></svg>
+    </div>
+    <div class="step-body">${body}</div>
+  </div>`;
+}
+
+function step1(d) {
+  const yrs = d.years.slice(-4), revs = d.revenues.slice(-4),
+        ebs = d.ebitdas.slice(-4), nis = d.netIncs.slice(-4), fcs = d.fcfs.slice(-4);
+  const hdr = yrs.map(y => `<th class="r">${y}</th>`).join('');
+  function row(lbl, vals, bases) {
+    const cells = vals.map((v, i) => {
+      if (v == null) return `<td class="r" title="Not reported by Yahoo Finance">N/A</td>`;
+      const pct = bases?.[i] ? ` <small style="color:var(--muted)">(${(v/bases[i]*100).toFixed(1)}%)</small>` : '';
+      return `<td class="r">${fmtC(v, d.cur, 1)}${pct}</td>`;
+    }).join('');
+    return `<tr><td class="lbl">${lbl}</td>${cells}</tr>`;
+  }
+  const body = `
+    <div class="two-col">
+      <div>
+        <div class="sec-title">3–4 Year P&L & Cash Flow</div>
+        <table class="tbl">
+          <tr><th>Metric</th>${hdr}</tr>
+          ${row('Revenue', revs)}
+          ${row('EBITDA', ebs, revs)}
+          ${row('Net Income', nis, revs)}
+          ${row('Free Cash Flow', fcs, revs)}
+        </table>
+        <div class="chart-wrap"><canvas id="cRevenue"></canvas></div>
+      </div>
+      <div>
+        <div class="sec-title">Key Reported Multiples</div>
+        <div class="metrics">
+          ${metCard(d.pe,'P/E (ttm)','x')}
+          ${metCard(d.fwdPE,'Fwd P/E','x')}
+          ${metCard(d.evEbitda,'EV/EBITDA','x')}
+          ${metCard(d.ps,'P/Sales','x')}
+          ${metCard(d.pb,'P/Book','x')}
+          ${metCard(d.peg,'PEG','x')}
+        </div>
+        <div class="sec-title" style="margin-top:16px">Reported Margins</div>
+        <div class="metrics">
+          ${metCard(d.grossMargin,'Gross Margin','%')}
+          ${metCard(d.ebitdaMargin,'EBITDA Margin','%')}
+          ${metCard(d.opMargin,'Op. Margin','%')}
+          ${metCard(d.netMargin,'Net Margin','%')}
+        </div>
+      </div>
+    </div>`;
+  return stepWrap(1, 'Reported Data', 'P&L · Balance Sheet · Cash Flow — raw financials', body);
+}
+
+function step2(d) {
+  const flags = [];
+  if (d.fcfQuality != null) {
+    const ok = d.fcfQuality > 0.75 && d.fcfQuality < 1.6;
+    const warn = d.fcfQuality >= 0.5;
+    flags.push({ s: ok?'ok':warn?'warn':'bad', t:'Cash Conversion Quality',
+      desc: ok ? 'FCF closely tracks earnings — high accrual quality'
+               : d.fcfQuality > 1.6 ? 'FCF >> Net Income: check D&A vs capex or one-off receipts'
+               : 'Weak FCF conversion: check working capital bloat or accrual manipulation',
+      v: fmtP(d.fcfQuality) });
+  }
+  if (d.sbcPct != null) {
+    flags.push({ s: d.sbcPct<0.15?'ok':d.sbcPct<0.35?'warn':'bad', t:'Stock-Based Compensation (SBC)',
+      desc: d.sbcPct < 0.15 ? 'SBC is modest — reported earnings are largely real cash earnings'
+                             : 'Material SBC overstates "real" earnings; must be treated as a cash expense',
+      v: fmtP(d.sbcPct) + ' of NI' });
+  }
+  if (d.goodwillPct != null) {
+    flags.push({ s: d.goodwillPct<0.2?'ok':d.goodwillPct<0.4?'warn':'bad', t:'Goodwill Concentration',
+      desc: d.goodwillPct < 0.2 ? 'Goodwill is modest — limited acquisition distortion'
+                                 : 'Heavy goodwill from acquisitions; impairment risk, inflated book equity',
+      v: fmtP(d.goodwillPct) + ' of assets' });
+  }
+  if (d.capexRev != null && d.daRev != null) {
+    const ratio = d.capexRev / d.daRev;
+    flags.push({ s: ratio<1.6&&ratio>0.5?'ok':'warn', t:'CapEx vs D&A',
+      desc: ratio > 1.6 ? 'High growth reinvestment: distinguish maintenance vs growth capex carefully'
+           : ratio < 0.5 ? 'Very low capex vs D&A — asset base may be aging; check future needs'
+           : 'CapEx roughly tracks D&A — stable reinvestment cycle',
+      v: `${(d.capexRev*100).toFixed(1)}% of rev` });
+  }
+  if (d.dte != null) {
+    // YF returns debtToEquity * 100 (e.g. 150 = 1.5x), so divide by 100 for the real ratio
+    const dt = d.dte / 100;
+    flags.push({ s: dt<0.5?'ok':dt<1.5?'warn':'bad', t:'Financial Leverage (D/E)',
+      desc: dt < 0.5 ? 'Conservative capital structure — balance sheet strength'
+           : dt < 1.5 ? 'Moderate leverage — verify off-balance sheet (leases, pensions, contingencies)'
+           : 'High leverage — scrutinise debt covenants and hidden liabilities',
+      v: dt.toFixed(2) + 'x' });
+  }
+  if (d.ndEbitda != null) {
+    flags.push({ s: d.ndEbitda<2?'ok':d.ndEbitda<4?'warn':'bad', t:'Net Debt / EBITDA',
+      desc: d.ndEbitda < 2 ? 'Net debt is manageable relative to earnings'
+           : d.ndEbitda < 4 ? 'Moderate leverage — watch coverage ratios and refinancing risk'
+           : 'High net leverage — earnings shock could cause distress',
+      v: d.ndEbitda.toFixed(1) + 'x' });
+  }
+  const flagHtml = flags.map(f => `
+    <div class="flag ${f.s}">
+      <div class="flag-icon">${f.s==='ok'?'✅':f.s==='warn'?'⚠️':'🚩'}</div>
+      <div class="flag-txt"><div class="flag-title">${f.t}</div><div class="flag-desc">${f.desc}</div></div>
+      <div class="flag-val">${f.v}</div>
+    </div>`).join('');
+  function bsRow(lbl, val) {
+    if (val == null) return `<tr><td class="lbl">${lbl}</td><td class="r" title="Not reported by Yahoo Finance">N/A</td><td class="r">—</td></tr>`;
+    const pct = d.totalAssets && d.totalAssets > 0 ? fmtP(Math.abs(val) / d.totalAssets) : '—';
+    return `<tr><td class="lbl">${lbl}</td><td class="r">${fmtC(val, d.cur)}</td><td class="r">${pct}</td></tr>`;
+  }
+  const body = `
+    <div class="hl gold"><strong>"If the accounting base is distorted, the valuation output is only a precise illusion."</strong> — Kuntal Shah</div>
+    <div class="two-col" style="margin-top:14px">
+      <div>
+        <div class="sec-title">Forensic Flag Checks</div>
+        ${flagHtml || '<div style="color:var(--muted);font-size:12px">Insufficient data for forensic checks</div>'}
+      </div>
+      <div>
+        <div class="sec-title">Balance Sheet Quality</div>
+        <table class="tbl">
+          <tr><th>Item</th><th class="r">Value</th><th class="r">% Assets</th></tr>
+          ${bsRow('Goodwill', d.goodwill)}
+          ${bsRow('Intangibles', d.intangibles)}
+          ${bsRow('Inventory', d.inventory)}
+          ${bsRow('Receivables', d.receivables)}
+          ${bsRow('Working Capital', d.wc)}
+          ${bsRow('Total Debt', d.totalDebt)}
+          ${bsRow('Cash & Equiv.', d.cash)}
+        </table>
+        <div class="chart-wrap sm" style="margin-top:14px"><canvas id="cMargins"></canvas></div>
+      </div>
+    </div>`;
+  return stepWrap(2, 'Accounting Normalisation <span style="color:var(--gold);font-size:12px">THE CRITICAL BRIDGE</span>', 'One-offs · CapEx split · SBC · Leases · Tax/WC cyclicality', body, true);
+}
+
+function step3(d) {
+  const capexAbs   = d.capex != null ? Math.abs(d.capex) : null;
+  const maintCapex = capexAbs != null ? capexAbs * 0.7 : null;
+  const growthCapex= capexAbs != null ? capexAbs * 0.3 : null;
+  // Use effective FCF (d.fcf has the operCF+capex fallback) for yield display
+  const fcfYield = d.fcf != null && d.mktCap ? d.fcf / d.mktCap : null;
+  const oeYield  = d.ownerEarnings != null && d.mktCap ? d.ownerEarnings / d.mktCap : null;
+  const ic = d.equity != null && d.totalDebt != null && d.cash != null ? d.equity + d.totalDebt - d.cash : null;
+  const body = `
+    <div class="two-col">
+      <div>
+        <div class="sec-title">True Cash Generation</div>
+        <table class="tbl">
+          <tr><th>Metric</th><th class="r">Amount</th><th class="r">Yield / Margin</th></tr>
+          <tr><td class="lbl">Reported EBITDA</td><td class="r">${fmtC(d.ebitda,d.cur)}</td><td class="r">${fmtP(d.ebitdaMargin)}</td></tr>
+          <tr><td class="lbl">Operating Cash Flow</td><td class="r">${fmtC(d.operCF,d.cur)}</td><td class="r">—</td></tr>
+          <tr><td class="lbl">Free Cash Flow${d.freeCF==null&&d.fcf!=null?' <small style="color:var(--muted)">(derived)</small>':''}</td><td class="r">${fmtC(d.fcf,d.cur)}</td><td class="r">${fcfYield!=null?fmtP(fcfYield)+' yield':'—'}</td></tr>
+          <tr style="background:#f0f7ff"><td class="lbl"><strong>Owner Earnings</strong> <small style="color:var(--muted)" title="Buffett formula: NI + D&A − maintenance capex. Maintenance estimated as 70% of total CapEx; growth capex ≈ 30%. This split is an approximation — actual breakdown requires management disclosure.">(NI+D&A−Maint.CapEx)</small></td><td class="r"><strong>${fmtC(d.ownerEarnings,d.cur)}</strong></td><td class="r"><strong>${oeYield!=null?fmtP(oeYield)+' yield':'—'}</strong></td></tr>
+        </table>
+        <div class="hl" style="margin-top:10px;font-size:11px">
+          <strong>Maintenance CapEx assumption:</strong> 70% of reported CapEx is treated as maintenance (sustaining existing assets); 30% as growth. This is a standard estimation heuristic — Buffett's original formula ideally uses maintenance capex from management disclosures.
+        </div>
+        <div class="sec-title" style="margin-top:14px">CapEx Decomposition (estimated 70/30)</div>
+        <table class="tbl">
+          <tr><td class="lbl">Total CapEx</td><td class="r">${fmtC(capexAbs,d.cur)}</td><td class="r">${d.capexRev?fmtP(d.capexRev)+' of rev':'—'}</td></tr>
+          <tr><td class="lbl" style="color:var(--warning)">→ Maintenance (~70%)</td><td class="r">${fmtC(maintCapex,d.cur)}</td><td class="r">Sustaining</td></tr>
+          <tr><td class="lbl" style="color:var(--success)">→ Growth (~30%)</td><td class="r">${fmtC(growthCapex,d.cur)}</td><td class="r">Expansion</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="sec-title">Capital Efficiency</div>
+        <div class="metrics">
+          ${metCard(d.roic,'ROIC (est.)','%')}
+          ${metCard(d.roe,'ROE','%')}
+          ${metCard(d.roa,'ROA','%')}
+        </div>
+        ${ic!=null?`<div class="metric" style="margin-top:10px"><div class="metric-val">${fmtC(ic,d.cur)}</div><div class="metric-lbl">Invested Capital</div></div>`:''}
+        ${d.roic!=null?`
+        <div style="margin-top:14px;padding:14px;background:#f8fafc;border-radius:8px">
+          <div style="font-weight:700;font-size:13px;margin-bottom:6px">ROIC vs Est. WACC (10%)</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:24px;font-weight:900;color:${d.roic>0.10?'var(--success)':'var(--danger)'}">${fmtP(d.roic)}</span>
+            <span style="color:var(--muted)">vs</span>
+            <span style="font-size:18px;font-weight:600;color:var(--muted)">~10%</span>
+          </div>
+          <div style="font-size:12px;margin-top:8px;color:${d.roic>0.10?'var(--success)':'var(--danger)'}">
+            ${d.roic>0.18?'✅ Excellent — high economic moat signal':d.roic>0.10?'✅ Positive spread — value creating':d.roic>0.06?'⚠️ Thin spread — barely covering cost of capital':'🚩 ROIC < WACC — destroying economic value'}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px">NOPAT = ${d.opIncome!=null?'Operating Income × 0.75 (25% assumed tax)':'EBITDA × 0.65 (proxy)'}</div>
+        </div>` : ''}
+      </div>
+    </div>`;
+  return stepWrap(3, 'Economic Reality', 'Normalised EBIT/EBITDA · Owner Earnings · FCF · True Invested Capital', body);
+}
+
+function step4(d) {
+  const g0 = Math.round(d.dcfGrowth*100), m0 = Math.round(d.dcfMargin*100),
+        w0 = Math.round(d.dcfWacc*100),   t0 = Math.round(d.dcfTg*100);
+  const sl = (id, lbl, v, mn, mx, unit) => `
+    <div><div class="s-lbl">${lbl}</div>
+    <div class="s-row">
+      <input type="range" id="${id}S" min="${mn}" max="${mx}" value="${v}" oninput="document.getElementById('${id}V').textContent=this.value+'${unit}'">
+      <span class="s-val" id="${id}V">${v}${unit}</span>
+    </div></div>`;
+  const body = `
+    <div class="slider-grid">
+      ${sl('g','Revenue Growth Rate (Base)', g0, 1, 40, '%')}
+      ${sl('m','FCF Margin Target', m0, 1, 60, '%')}
+      ${sl('w','WACC / Discount Rate', w0, 5, 20, '%')}
+      ${sl('t','Terminal Growth Rate', t0, 1, 8, '%')}
+    </div>
+    <div style="margin-top:12px;font-size:12px;color:var(--muted);background:#f5f7fa;padding:10px 12px;border-radius:8px">
+      <strong>Bear:</strong> growth −3%, FCF margin −2% &nbsp;|&nbsp; <strong>Base:</strong> inputs above &nbsp;|&nbsp; <strong>Bull:</strong> growth +3%, FCF margin +2%
+      <br>Projects 5 explicit years + terminal value (Gordon Growth). FCF = Revenue × FCF Margin each year. Currency: ${d.cur}.
+    </div>
+    <button class="calc-btn" onclick="recalcDCF()">↓ Recalculate Intrinsic Value</button>`;
+  return stepWrap(4, 'Valuation Assumptions', 'Growth · Margins · Reinvestment rate · Cost of capital (editable)', body);
+}
+
+function step5(d) {
+  return stepWrap(5, 'Intrinsic Value', 'DCF (Bear/Base/Bull) · Multiple cross-check · Margin of safety',
+    `<div id="dcfOut"><em style="color:var(--muted)">Calculating…</em></div>`);
+}
+
+/**
+ * Reads slider values, validates WACC > terminal growth rate, runs three DCF scenarios,
+ * and updates #dcfOut. FCF = Revenue × fcfMargin each projected year.
+ */
+function recalcDCF() {
+  const d = D;
+  if (!d.curPrice) return;
+  const gRate = (parseFloat(document.getElementById('gS')?.value) || 10) / 100;
+  const m     = (parseFloat(document.getElementById('mS')?.value) || 15) / 100;
+  const w     = (parseFloat(document.getElementById('wS')?.value) || 10) / 100;
+  const t     = (parseFloat(document.getElementById('tS')?.value) ||  4) / 100;
+  const s     = sym(d.cur);
+
+  if (w <= t) {
+    document.getElementById('dcfOut').innerHTML =
+      `<div class="error">⚠️ WACC (${(w*100).toFixed(0)}%) must exceed Terminal Growth Rate (${(t*100).toFixed(0)}%). Adjust the sliders so WACC > Terminal Growth.</div>`;
+    return;
+  }
+
+  /**
+   * 5-year explicit DCF + Gordon Growth terminal value.
+   * FCF_year = Revenue_year × margin (revenue compounded at growth each year).
+   * Net debt bridge: subtracts net debt from equity value (negative net debt = net cash, adds value).
+   */
+  const dcf = (baseRev, growth, margin, wacc, tg) => {
+    let pv = 0, rev = baseRev || 1e9;
+    for (let i = 1; i <= 5; i++) {
+      rev *= (1 + growth);
+      pv  += rev * margin / Math.pow(1 + wacc, i);
+    }
+    const tv = (rev * margin * (1 + tg)) / (wacc - tg);
+    pv += tv / Math.pow(1 + wacc, 5);
+    // Net debt can be negative (net cash company) — correctly adds value when subtracted
+    const nd = (d.totalDebt ?? 0) - (d.cash ?? 0);
+    return (pv - nd) / (d.shares || 1);
+  };
+
+  const scenarios = [
+    { l:'Bear', g: gRate-0.03, m: m-0.02, cls:'bear' },
+    { l:'Base', g: gRate,      m: m,      cls:'base' },
+    { l:'Bull', g: gRate+0.03, m: m+0.02, cls:'bull' },
+  ];
+
+  const scHtml = scenarios.map(sc => {
+    const gr = Math.max(sc.g, 0.01), mr = Math.max(sc.m, 0.01);
+    const ip = dcf(d.revenue, gr, mr, w, t);
+    const up = (ip / d.curPrice) - 1;
+    const col = up>0.3?'var(--success)':up>0?'var(--warning)':'var(--danger)';
+    return `<div class="scenario ${sc.cls}">
+      <div class="sc-lbl">${sc.l} Case</div>
+      <div class="sc-price">${s}${ip.toFixed(1)}</div>
+      <div class="sc-upside" style="color:${col}">${up>=0?'+':''}${(up*100).toFixed(1)}% vs mkt</div>
+      <div class="sc-desc">Rev growth: ${(gr*100).toFixed(0)}%<br>FCF margin: ${(mr*100).toFixed(0)}%</div>
+    </div>`;
+  }).join('');
+
+  const baseIV  = dcf(d.revenue, gRate, m, w, t);
+  const mosUp   = baseIV / d.curPrice - 1;
+  const mosColor= mosUp>0.3?'var(--success)':mosUp>0?'var(--warning)':'var(--danger)';
+
+  document.getElementById('dcfOut').innerHTML = `
+    <div class="sec-title">DCF Intrinsic Value (5-Year + Terminal)</div>
+    <div class="three-col">${scHtml}</div>
+    <div style="margin-top:14px;padding:12px;background:#f5f7fa;border-radius:8px;font-size:12px;color:var(--muted)">
+      WACC = ${(w*100).toFixed(0)}% · Terminal growth = ${(t*100).toFixed(0)}% · Base intrinsic: ${s}${baseIV.toFixed(1)}
+      &nbsp;|&nbsp; <strong style="color:${mosColor}">Margin of Safety: ${mosUp>=0?'+':''}${(mosUp*100).toFixed(1)}%</strong>
+    </div>
+    <hr class="divider">
+    <div class="sec-title">Multiple-Based Cross Check</div>
+    <div class="metrics">
+      ${metCard(d.pe,'Trailing P/E','x')}
+      ${metCard(d.fwdPE,'Forward P/E','x')}
+      ${metCard(d.evEbitda,'EV/EBITDA','x')}
+      ${metCard(d.ps,'Price/Sales','x')}
+      ${metCard(d.pb,'Price/Book','x')}
+      ${metCard(d.peg,'PEG Ratio','x')}
+    </div>
+    <div style="margin-top:10px;font-size:11.5px;color:var(--muted);background:#f5f7fa;padding:10px;border-radius:8px">
+      Multiples guide: EV/EBITDA &lt;8 → cheap | 8–15 → fair | &gt;15 → premium. P/E &lt;15 → cheap | 15–25 → fair | &gt;25 → expensive. Always compare vs sector peers after normalising accounting.
+    </div>`;
+}
+
+function step6(d) {
+  const yeses = [
+    d.evEbitda != null && d.evEbitda < 20,
+    d.pe != null && d.pe < 30,
+    d.fcf != null && d.fcf > 0,       // use effective FCF (has fallback)
+    d.ndEbitda == null || d.ndEbitda < 3,
+    d.roic != null && d.roic > 0.10,
+    d.revGrowth != null && d.revGrowth > 0,
+  ].filter(Boolean).length;
+
+  let verdict, cls;
+  if (yeses >= 5) { verdict = 'Buy';               cls = 'buy'; }
+  else if (yeses >= 3) { verdict = 'Hold / Monitor'; cls = 'hold'; }
+  else { verdict = 'Avoid / Research More';          cls = 'avoid'; }
+
+  const pros = [
+    d.revGrowth > 0.15 ? '✅ Strong revenue growth momentum' : null,
+    d.roic > 0.15      ? '✅ High ROIC — suggests durable competitive moat' : null,
+    d.fcf > 0          ? '✅ Positive free cash flow generation' : null,
+    d.fcfQuality > 0.8 ? '✅ High FCF quality — earnings are real' : null,
+    d.targetPrice > d.curPrice ? `✅ Analyst target (${sym(d.cur)}${d.targetPrice?.toFixed(0)}) implies upside` : null,
+    d.ndEbitda != null && d.ndEbitda < 1 ? '✅ Net cash balance sheet' : null,
+  ].filter(Boolean);
+
+  const risks = [
+    d.dte && d.dte > 150    ? '🚩 High financial leverage (D/E > 1.5x)' : null,
+    d.goodwillPct > 0.4     ? '🚩 Heavy goodwill — impairment risk' : null,
+    d.sbcPct > 0.30         ? '🚩 Excessive SBC dilution' : null,
+    d.pe > 40               ? '🚩 Premium valuation — limited margin of safety' : null,
+    d.fcfQuality != null && d.fcfQuality < 0.6 ? '🚩 Weak FCF conversion vs reported earnings' : null,
+    d.ndEbitda > 4          ? '🚩 High net leverage — interest coverage at risk' : null,
+  ].filter(Boolean);
+
+  const body = `
+    <div style="text-align:center;margin-bottom:18px">
+      <div class="decision-badge ${cls}">${verdict}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">${yeses}/6 quantitative criteria met · This is a data-driven screen, not a recommendation</div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="sec-title">Catalysts / Positives</div>
+        ${pros.length ? pros.map(p=>`<div style="padding:5px 0;font-size:13px">${p}</div>`).join('') : '<div style="color:var(--muted);font-size:12px">No strong catalysts from quantitative screen alone</div>'}
+        <div class="sec-title" style="margin-top:14px">Risk Flags</div>
+        ${risks.length ? risks.map(r=>`<div style="padding:5px 0;font-size:13px">${r}</div>`).join('') : '<div style="color:var(--success);font-size:12px">✅ No major quantitative red flags</div>'}
+      </div>
+      <div>
+        <div class="sec-title">Position Sizing Guide</div>
+        <div style="background:#f5f7fa;border-radius:8px;padding:13px;font-size:12px">
+          <div style="margin-bottom:7px"><strong>High conviction (3–5%):</strong> ROIC &gt;15%, EV/EBITDA &lt;12x, FCF yield &gt;5%, clean B/S</div>
+          <div style="margin-bottom:7px"><strong>Moderate (1–2%):</strong> Some flags, valuation reasonable, asymmetric upside</div>
+          <div><strong>Avoid:</strong> Multiple red flags, negative FCF, excessive leverage, ROIC &lt; WACC</div>
+        </div>
+        <div class="sec-title" style="margin-top:14px">What to Monitor</div>
+        <div style="background:#f5f7fa;border-radius:8px;padding:13px;font-size:12px">
+          • Quarterly FCF trend vs reported net income<br>
+          • Management guidance on growth vs maintenance capex<br>
+          • Off-balance sheet obligations (leases, pensions, contingencies)<br>
+          • Working capital efficiency trend (DSO, DIO, DPO)<br>
+          • ROIC trajectory over 3–5 years<br>
+          • Insider ownership &amp; buying/selling patterns<br>
+          • Auditor changes or going-concern qualifications
+        </div>
+      </div>
+    </div>
+    <div class="hl" style="margin-top:14px;background:#fff8e1;border-color:#f57c00">
+      <strong>⚠️ Disclaimer:</strong> This tool fetches public data via Yahoo Finance and applies Kuntal Shah's accounting normalisation framework for <em>educational</em> purposes only. It is <strong>not financial advice</strong>. DCF outputs are highly sensitive to assumptions. Always read annual reports, management commentary, and industry research before making investment decisions.
+    </div>`;
+  return stepWrap(6, 'Investment Decision', 'Buy / Hold / Avoid · Position sizing · Catalyst map', body);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Charts — animation:false ensures they render correctly on print
+// ─────────────────────────────────────────────────────────────
+function drawRevChart(d) {
+  const ctx = document.getElementById('cRevenue')?.getContext('2d');
+  if (!ctx) return;
+  if (charts.rev) charts.rev.destroy();
+  charts.rev = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: d.years.slice(-4),
+      datasets: [
+        { label:'Revenue', data: d.revenues.slice(-4), backgroundColor:'rgba(45,125,154,0.4)', borderColor:'#2d7d9a', borderWidth:2 },
+        { label:'EBITDA',  data: d.ebitdas.slice(-4),  backgroundColor:'rgba(46,125,50,0.4)',  borderColor:'#2e7d32', borderWidth:2 },
+        { label:'FCF',     data: d.fcfs.slice(-4),     backgroundColor:'rgba(183,111,0,0.4)',  borderColor:'#b77b00', borderWidth:2 },
+      ],
+    },
+    options: {
+      animation: false,
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position:'top', labels:{ font:{size:11} } } },
+      scales: { y: { ticks: { callback: v => fmt(v), font:{size:11} } } },
+    },
+  });
+}
+
+function drawMarginChart(d) {
+  const ctx = document.getElementById('cMargins')?.getContext('2d');
+  if (!ctx) return;
+  if (charts.mg) charts.mg.destroy();
+  const items = [
+    { l:'Gross', v:d.grossMargin }, { l:'EBITDA', v:d.ebitdaMargin },
+    { l:'Operating', v:d.opMargin }, { l:'Net', v:d.netMargin },
+  ].filter(x => x.v != null);
+  charts.mg = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: items.map(x => x.l),
+      datasets: [{ label:'Margin %', data: items.map(x => +(x.v*100).toFixed(1)),
+        backgroundColor: ['#2d7d9a','#2e7d32','#e65100','#c62828'].slice(0, items.length) }],
+    },
+    options: {
+      animation: false,
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display:false } },
+      scales: { y: { ticks: { callback: v => v + '%', font:{size:11} } } },
+    },
+  });
+}
+
+function bindSliders() {
+  setTimeout(() => {
+    ['g','m','w','t'].forEach(id => {
+      document.getElementById(id + 'S')?.addEventListener('input', recalcDCF);
+    });
+  }, 150);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Keyboard shortcut — press / to focus ticker input
+// ─────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    document.getElementById('ticker').focus();
+  }
+});
+</script>
+</body>
+</html>
